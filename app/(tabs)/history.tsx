@@ -9,16 +9,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    Animated,
-    Dimensions,
-    FlatList,
-    Modal,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Animated,
+  Dimensions,
+  FlatList,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,7 +29,6 @@ type FilterType = 'all' | 'high' | 'medium' | 'low';
 type SortType = 'date_desc' | 'date_asc' | 'risk_desc' | 'risk_asc';
 
 // ==================== КАСТОМНОЕ МОДАЛЬНОЕ ОКНО ====================
-
 interface CustomModalProps {
   visible: boolean;
   title: string;
@@ -112,7 +111,6 @@ const CustomModal: React.FC<CustomModalProps> = ({
 };
 
 // ==================== КОМПОНЕНТ ЭЛЕМЕНТА ИСТОРИИ ====================
-
 const HistoryItemComponent = ({
   item,
   index,
@@ -155,7 +153,9 @@ const HistoryItemComponent = ({
   const buildingName =
     item.input.buildingType === 'highrise' ? 'Көпқабатты үй' :
     item.input.buildingType === 'lowrise' ? 'Аз қабатты үй' :
-    item.input.buildingType === 'house' ? 'Жеке үй' : 'Өнеркәсіп ғимараты';
+    item.input.buildingType === 'house' ? 'Жеке үй' :
+    item.input.buildingType === 'industrial' ? 'Өнеркәсіп ғимараты' :
+    'Белгісіз';
 
   const itemAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -242,7 +242,6 @@ const HistoryItemComponent = ({
 };
 
 // ==================== ОСНОВНОЙ ЭКРАН ====================
-
 export default function HistoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -257,7 +256,6 @@ export default function HistoryScreen() {
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
 
-  // Состояния для кастомных модалок
   const [modalVisible, setModalVisible] = useState(false);
   const [modalConfig, setModalConfig] = useState<{
     title: string;
@@ -546,7 +544,6 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Кастомное модальное окно подтверждения */}
       <CustomModal
         visible={modalVisible}
         title={modalConfig.title}
@@ -556,7 +553,6 @@ export default function HistoryScreen() {
         type={modalConfig.type}
       />
 
-      {/* Кастомное модальное окно деталей записи */}
       <Modal
         transparent
         visible={detailModalVisible}
@@ -591,7 +587,9 @@ export default function HistoryScreen() {
                   <Text style={[styles.detailModalValue, { color: theme.icon }]}>
                     {selectedDetailItem.input.buildingType === 'highrise' ? 'Көпқабатты үй' :
                      selectedDetailItem.input.buildingType === 'lowrise' ? 'Аз қабатты үй' :
-                     selectedDetailItem.input.buildingType === 'house' ? 'Жеке үй' : 'Өнеркәсіп ғимараты'}
+                     selectedDetailItem.input.buildingType === 'house' ? 'Жеке үй' :
+                     selectedDetailItem.input.buildingType === 'industrial' ? 'Өнеркәсіп ғимараты' :
+                     'Белгісіз'}
                   </Text>
 
                   <Text style={[styles.detailModalLabel, { color: theme.text }]}>Қауіп деңгейі</Text>
@@ -613,8 +611,6 @@ export default function HistoryScreen() {
     </SafeAreaView>
   );
 }
-
-// ==================== СТИЛИ ====================
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
@@ -688,7 +684,6 @@ const styles = StyleSheet.create({
   emptySubtitle: { fontSize: 15, textAlign: 'center', marginTop: 8, lineHeight: 22 },
   emptyButton: { marginTop: 30, paddingHorizontal: 30, paddingVertical: 14, borderRadius: 30 },
   emptyButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  // Модальные стили
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

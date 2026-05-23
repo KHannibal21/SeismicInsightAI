@@ -103,7 +103,13 @@ export default function ResultScreen() {
           `Тереңдік: ${latestResult.input.depth} км\n` +
           `Қашықтық: ${latestResult.input.distance} км\n` +
           `Топырақ: ${latestResult.input.soilType === 'rock' ? 'Скала' : latestResult.input.soilType === 'sand' ? 'Құм' : 'Саз'}\n` +
-          `Ғимарат: ${latestResult.input.buildingType === 'highrise' ? 'Көпқабатты үй' : latestResult.input.buildingType === 'lowrise' ? 'Аз қабатты үй' : latestResult.input.buildingType === 'house' ? 'Жеке үй' : 'Өнеркәсіп ғимараты'}\n\n` +
+          `Ғимарат: ${
+            latestResult.input.buildingType === 'highrise' ? 'Көпқабатты үй' :
+            latestResult.input.buildingType === 'lowrise' ? 'Аз қабатты үй' :
+            latestResult.input.buildingType === 'house' ? 'Жеке үй' :
+            latestResult.input.buildingType === 'industrial' ? 'Өнеркәсіп ғимараты' :
+            'Белгісіз'
+          }\n\n` +
           `Аналитикалық қорытынды: ${latestResult.analysisSummaryKz}\n\n` +
           `Ұсыныстар: ${latestResult.recommendationKz}`,
       });
@@ -142,7 +148,9 @@ export default function ResultScreen() {
   const buildingName =
     input.buildingType === 'highrise' ? 'Көпқабатты үй' :
     input.buildingType === 'lowrise' ? 'Аз қабатты үй' :
-    input.buildingType === 'house' ? 'Жеке үй' : 'Өнеркәсіп ғимараты';
+    input.buildingType === 'house' ? 'Жеке үй' :
+    input.buildingType === 'industrial' ? 'Өнеркәсіп ғимараты' :
+    'Белгісіз';
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'left', 'right']}>
@@ -276,7 +284,7 @@ export default function ResultScreen() {
             </View>
             <Text style={[styles.recommendationFull, { color: theme.text }]}>{recommendationKz}</Text>
 
-            {/* Дополнительные советы в зависимости от уровня риска (оставляем) */}
+            {/* Дополнительные советы в зависимости от уровня риска */}
             <View style={[styles.extraTips, { backgroundColor: colorScheme === 'dark' ? '#1e1e1e' : '#f9f9f9' }]}>
               <Text style={[styles.extraTipsTitle, { color: theme.icon }]}>Қосымша кеңестер:</Text>
               {riskLevel === 'high' && (

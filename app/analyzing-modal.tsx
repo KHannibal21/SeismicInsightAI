@@ -3,7 +3,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { analyzeSeismicData } from '@/services/aiAnalyzer';
 import { saveAnalysisResult } from '@/services/storage';
-import { AnalysisInput, SoilType } from '@/types';
+import { AnalysisInput, BuildingType, SoilType } from '@/types';
 import { FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
@@ -11,16 +11,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    Animated,
-    Dimensions,
-    Platform,
-    StyleSheet,
-    Text,
-    View,
+  Animated,
+  Dimensions,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const { height, width } = Dimensions.get('window');
+const { height } = Dimensions.get('window');
 
 const ANALYSIS_STEPS = [
   { text: 'Деректер жиналуда...', icon: 'database' },
@@ -33,94 +33,31 @@ const ANALYSIS_STEPS = [
   { text: 'Нәтиже дайындалуда...', icon: 'check-circle' },
 ];
 
-// Частица вынесена отдельно
-const Particle = ({ delay, size }: { delay: number; size: number }) => {
-  const translateY = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  const left = useRef(Math.random() * width).current;
-
-  useEffect(() => {
-    const translateAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(translateY, {
-          toValue: -height * 0.4,
-          duration: 4000,
-          delay,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    const opacityAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, {
-          toValue: 0.6,
-          duration: 2000,
-          delay,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 2000,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
-    translateAnimation.start();
-    opacityAnimation.start();
-
-    return () => {
-      translateAnimation.stop();
-      opacityAnimation.stop();
-    };
-  }, []);
-
-  return (
-    <Animated.View
-      style={[
-        styles.particle,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          left,
-          transform: [{ translateY }],
-          opacity,
-        },
-      ]}
-    />
-  );
-};
-
 export default function AnalyzingModal() {
   const params = useLocalSearchParams<{
     magnitude: string;
     depth: string;
     distance: string;
     soilType: SoilType;
+    buildingType: BuildingType;
   }>();
   const router = useRouter();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
 
   const [currentStep, setCurrentStep] = useState(0);
+  const [displayPercent, setDisplayPercent] = useState(0);
+  const progress = useRef(new Animated.Value(0)).current;
   const [analysisComplete, setAnalysisComplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Используем Animated.Value для прогресса
-  const progress = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const brainRotate = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // Входная анимация
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -135,6 +72,7 @@ export default function AnalyzingModal() {
       }),
     ]).start();
 
+    // Пульсация фона
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 1.02, duration: 1500, useNativeDriver: true }),
@@ -142,6 +80,7 @@ export default function AnalyzingModal() {
       ])
     ).start();
 
+    // Вращение мозга
     Animated.loop(
       Animated.timing(brainRotate, {
         toValue: 1,
@@ -150,26 +89,32 @@ export default function AnalyzingModal() {
       })
     ).start();
 
-    // Имитация шагов
+    // Смена шагов
     const stepInterval = setInterval(() => {
       setCurrentStep(prev => (prev + 1) % ANALYSIS_STEPS.length);
       if (Platform.OS !== 'web') Haptics.selectionAsync();
     }, 250);
 
-    // Анимация прогресса
-    const progressAnimation = Animated.timing(progress, {
-      toValue: 1,
+    // Анимация прогресса до 92%
+    Animated.timing(progress, {
+      toValue: 92,
       duration: 2000,
-      useNativeDriver: false, // ширина не поддерживает native driver
+      useNativeDriver: false,
+    }).start();
+
+    // Слушатель для округлённого процента (чтобы избежать дробей вроде 82.1288128218123)
+    const progressListener = progress.addListener(({ value }) => {
+      setDisplayPercent(Math.round(value));
     });
-    progressAnimation.start();
 
     const performAnalysis = async () => {
+      const safeBuildingType: BuildingType = params.buildingType ?? 'highrise';
       const input: AnalysisInput = {
         magnitude: parseFloat(params.magnitude),
         depth: parseFloat(params.depth),
         distance: parseFloat(params.distance),
         soilType: params.soilType,
+        buildingType: safeBuildingType,
       };
 
       try {
@@ -177,9 +122,15 @@ export default function AnalyzingModal() {
         await saveAnalysisResult(result);
 
         clearInterval(stepInterval);
-        progressAnimation.stop();
-        progress.setValue(1);
         setCurrentStep(ANALYSIS_STEPS.length - 1);
+        // Завершаем до 100%
+        Animated.timing(progress, {
+          toValue: 100,
+          duration: 300,
+          useNativeDriver: false,
+        }).start(() => {
+          setDisplayPercent(100);
+        });
         setAnalysisComplete(true);
 
         if (Platform.OS !== 'web') {
@@ -191,7 +142,6 @@ export default function AnalyzingModal() {
         }, 1200);
       } catch (err) {
         clearInterval(stepInterval);
-        progressAnimation.stop();
         setError('Талдау кезінде қате орын алды. Қайталап көріңіз.');
         if (Platform.OS !== 'web') {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -206,7 +156,8 @@ export default function AnalyzingModal() {
 
     return () => {
       clearInterval(stepInterval);
-      progressAnimation.stop();
+      progress.removeListener(progressListener);
+      progress.stopAnimation();
     };
   }, []);
 
@@ -215,21 +166,10 @@ export default function AnalyzingModal() {
     outputRange: ['0deg', '360deg'],
   });
 
-  // Интерполяция ширины прогресс-бара
   const progressWidth = progress.interpolate({
-    inputRange: [0, 1],
+    inputRange: [0, 100],
     outputRange: ['0%', '100%'],
   });
-
-  // Процент для текста (используем Animated, но для текста проще через useState? 
-  // Сделаем подписку на progress, чтобы обновлять текст)
-  const [progressPercent, setProgressPercent] = useState(0);
-  useEffect(() => {
-    const listener = progress.addListener(({ value }) => {
-      setProgressPercent(Math.round(value * 100));
-    });
-    return () => progress.removeListener(listener);
-  }, []);
 
   const currentStepData = ANALYSIS_STEPS[currentStep];
 
@@ -272,7 +212,7 @@ export default function AnalyzingModal() {
           <View style={styles.progressBackground}>
             <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
           </View>
-          <Text style={styles.progressText}>{progressPercent}%</Text>
+          <Text style={styles.progressText}>{displayPercent}%</Text>
         </View>
 
         {analysisComplete && (
@@ -297,6 +237,69 @@ export default function AnalyzingModal() {
     </Animated.View>
   );
 }
+
+// Компонент декоративной частицы
+const Particle = ({ delay, size }: { delay: number; size: number }) => {
+  const translateY = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loopTranslate = Animated.loop(
+      Animated.sequence([
+        Animated.timing(translateY, {
+          toValue: -height * 0.4,
+          duration: 4000,
+          delay,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const loopOpacity = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.6,
+          duration: 2000,
+          delay,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    loopTranslate.start();
+    loopOpacity.start();
+
+    return () => {
+      loopTranslate.stop();
+      loopOpacity.stop();
+    };
+  }, []);
+
+  return (
+    <Animated.View
+      style={[
+        styles.particle,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          left: Math.random() * Dimensions.get('window').width,
+          transform: [{ translateY }],
+          opacity,
+        },
+      ]}
+    />
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

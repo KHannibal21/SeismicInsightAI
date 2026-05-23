@@ -36,7 +36,7 @@ const BUILDING_TYPES: { value: BuildingType; label: string; icon: string; color:
   { value: 'industrial', label: 'Өнеркәсіп ғимараты', icon: 'factory', color: '#757575' },
 ];
 
-// Локальная функция расчета риска для превью (использует цвета темы)
+// Локальная функция расчета риска для превью
 const calculateRiskPreview = (
   magnitude: number,
   depth: number,
@@ -133,6 +133,9 @@ export default function InputScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     }
 
+    // Убеждаемся, что buildingType никогда не undefined
+    const safeBuildingType: BuildingType = buildingType ?? 'highrise';
+
     router.push({
       pathname: '/analyzing-modal',
       params: {
@@ -140,7 +143,7 @@ export default function InputScreen() {
         depth: depth.toString(),
         distance: distance.toString(),
         soilType,
-        buildingType,
+        buildingType: safeBuildingType,
       },
     });
   }, [magnitude, depth, distance, soilType, buildingType]);
